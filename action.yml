@@ -1,0 +1,32 @@
+name: Deploy to OneClasp
+description: Upload a built site or a file to OneClasp as a draft, or put it live
+branding: { icon: link, color: blue }
+inputs:
+  api-key: { description: 'OneClasp API key, from a repository secret', required: true }
+  path: { description: 'Folder, ZIP or file to upload', required: true }
+  project: { description: 'Project id. Leave empty to make a new project', default: '' }
+  title: { description: 'Title of a new project', default: '' }
+  publish: { description: '"true" puts it live. Otherwise it stays a draft', default: 'false' }
+outputs:
+  project-id: { description: 'The project id', value: '${{ steps.deploy.outputs.project-id }}' }
+  url: { description: 'The live link, empty for a draft', value: '${{ steps.deploy.outputs.url }}' }
+runs:
+  using: composite
+  steps:
+    - id: deploy
+      shell: bash
+      env:
+        ONECLASP_API_KEY: ${{ inputs.api-key }}
+        IN_PATH: ${{ inputs.path }}
+        IN_PROJECT: ${{ inputs.project }}
+        IN_TITLE: ${{ inputs.title }}
+        IN_PUBLISH: ${{ inputs.publish }}
+      run: |
+        set -euo pipefail
+        args=(deploy --json)
+        [ -z "$IN_PROJECT" ] || args+=("--project=$IN_PROJECT")
+        [ -z "$IN_TITLE" ] || args+=("--title=$IN_TITLE")
+        [ "$IN_PUBLISH" != true ] || args+=(--publish)
+        out="$RUNNER_TEMP/oneclasp.json"
+        npx --yes --package=https://github.com/oneclasp/oneclasp-js/releases/download/v0.1.0/oneclasp-sdk-0.1.0.tgz oneclasp "${args[@]}" -- "$IN_PATH" > "$out" || { cat "$out"; exit 1; }
+        jq -r '"project-id=\(.project.id)", "url=\(if .published then .url else "" end)"' "$out" | tee -a "$GITHUB_OUTPUT"

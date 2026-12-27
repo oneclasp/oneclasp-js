@@ -1,0 +1,6846 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "OneClasp REST API",
+  "version": "1.0.0",
+  "description": "Upload, import, publish and manage links programmatically. Every response carries X-Request-Id. Writes accept Idempotency-Key. Errors use one envelope: {\"error\":{\"code\",\"message\",\"requestId\",\"details?\"}}. Rate limits are per credential (default 120 requests/minute; 429 with Retry-After). Paths are served under both /v1 and /api/v1."
+ },
+ "servers": [
+  {
+   "url": "https://app.oneclasp.com"
+  }
+ ],
+ "tags": [
+  {
+   "name": "Uploads"
+  },
+  {
+   "name": "Projects"
+  },
+  {
+   "name": "Versions"
+  },
+  {
+   "name": "Imports"
+  },
+  {
+   "name": "Pages"
+  },
+  {
+   "name": "Analytics"
+  },
+  {
+   "name": "Usage"
+  }
+ ],
+ "paths": {
+  "/v1/uploads": {
+   "post": {
+    "operationId": "uploads.create",
+    "summary": "Create a signed upload",
+    "description": "Reserves quota and returns a short-lived signed PUT URL to private quarantine storage. Without project_id a new draft project is created. Files over 20 MB get chunked `parts` instead of `upload_url`.",
+    "tags": [
+     "Uploads"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "File name including extension"
+         },
+         "type": {
+          "default": "application/octet-stream",
+          "description": "Declared MIME type; the detected type wins",
+          "type": "string",
+          "maxLength": 200
+         },
+         "size": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483648
+         },
+         "project_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "name",
+         "size"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "upload_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "state": {
+           "type": "string",
+           "const": "pending"
+          },
+          "project_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "version_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "multipart": {
+           "type": "boolean"
+          },
+          "upload_url": {
+           "description": "Single PUT target (files up to 20 MB). Send the raw bytes with the listed headers; never send your API key there.",
+           "type": "string"
+          },
+          "method": {
+           "type": "string",
+           "const": "PUT"
+          },
+          "headers": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {
+            "type": "string"
+           }
+          },
+          "parts": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "n": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "url": {
+                "type": "string"
+               },
+               "size": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "n",
+               "url",
+               "size"
+              ],
+              "additionalProperties": false
+             }
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "Chunked upload targets (over 20 MB, 8 MB parts)"
+          },
+          "part_size": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "expires_at": {
+           "type": "string",
+           "description": "ISO 8601 timestamp"
+          },
+          "reserved_bytes": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "status_url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "upload_id",
+          "state",
+          "project_id",
+          "version_id",
+          "multipart",
+          "method",
+          "headers",
+          "parts",
+          "part_size",
+          "expires_at",
+          "reserved_bytes",
+          "status_url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/uploads/{id}": {
+   "get": {
+    "operationId": "uploads.get",
+    "summary": "Upload status",
+    "description": "State, safe error code and whether a retry is possible.",
+    "tags": [
+     "Uploads"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "upload_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "state": {
+           "type": "string"
+          },
+          "project_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "project_status": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "lock_version": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version_state": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "revision": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "asset_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "error_code": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "error_message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "retryable": {
+           "type": "boolean"
+          },
+          "file_name": {
+           "type": "string"
+          },
+          "size": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "expires_at": {
+           "type": "string",
+           "description": "ISO 8601 timestamp"
+          },
+          "status_url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "upload_id",
+          "state",
+          "project_id",
+          "project_status",
+          "lock_version",
+          "version_id",
+          "version_state",
+          "revision",
+          "asset_id",
+          "error_code",
+          "error_message",
+          "retryable",
+          "file_name",
+          "size",
+          "expires_at",
+          "status_url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/uploads/{id}/complete": {
+   "post": {
+    "operationId": "uploads.complete",
+    "summary": "Finish an upload",
+    "description": "Verifies the stored size and queues the file check. Send an Idempotency-Key; the same key replays the same 202.",
+    "tags": [
+     "Uploads"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "upload_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "state": {
+           "type": "string"
+          },
+          "project_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "project_status": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "lock_version": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version_state": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "revision": {
+           "anyOf": [
+            {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "asset_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "error_code": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "error_message": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "retryable": {
+           "type": "boolean"
+          },
+          "file_name": {
+           "type": "string"
+          },
+          "size": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "expires_at": {
+           "type": "string",
+           "description": "ISO 8601 timestamp"
+          },
+          "status_url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "upload_id",
+          "state",
+          "project_id",
+          "project_status",
+          "lock_version",
+          "version_id",
+          "version_state",
+          "revision",
+          "asset_id",
+          "error_code",
+          "error_message",
+          "retryable",
+          "file_name",
+          "size",
+          "expires_at",
+          "status_url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "410": {
+      "$ref": "#/components/responses/E410"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects": {
+   "get": {
+    "operationId": "projects.list",
+    "summary": "List projects",
+    "description": "Your workspace only, newest activity first, cursor-paginated (stable under inserts).",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 25,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "draft",
+        "uploading",
+        "quarantined",
+        "scanning",
+        "processing",
+        "ready",
+        "published",
+        "expired",
+        "revoked",
+        "failed"
+       ]
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "file",
+        "pdf",
+        "image",
+        "video",
+        "audio",
+        "html",
+        "website",
+        "document",
+        "collection",
+        "app"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+             },
+             "slug": {
+              "type": "string"
+             },
+             "title": {
+              "type": "string"
+             },
+             "type": {
+              "type": "string"
+             },
+             "status": {
+              "type": "string"
+             },
+             "visibility": {
+              "type": "string",
+              "enum": [
+               "public",
+               "unlisted",
+               "restricted"
+              ]
+             },
+             "active_version_id": {
+              "anyOf": [
+               {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "lock_version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "url": {
+              "description": "Live viewer URL, or null while not published",
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "password_protected": {
+              "type": "boolean"
+             },
+             "expires_at": {
+              "anyOf": [
+               {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "allow_download": {
+              "type": "boolean"
+             },
+             "indexable": {
+              "type": "boolean"
+             },
+             "total_bytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "published_at": {
+              "anyOf": [
+               {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "deleted_at": {
+              "anyOf": [
+               {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "created_at": {
+              "type": "string",
+              "description": "ISO 8601 timestamp"
+             },
+             "updated_at": {
+              "type": "string",
+              "description": "ISO 8601 timestamp"
+             }
+            },
+            "required": [
+             "id",
+             "slug",
+             "title",
+             "type",
+             "status",
+             "visibility",
+             "active_version_id",
+             "lock_version",
+             "url",
+             "password_protected",
+             "expires_at",
+             "allow_download",
+             "indexable",
+             "total_bytes",
+             "published_at",
+             "deleted_at",
+             "created_at",
+             "updated_at"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "next_cursor": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "data",
+          "next_cursor"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "post": {
+    "operationId": "projects.create",
+    "summary": "Create a project",
+    "description": "From an upload (upload_id), from approved assets (assets / asset_ids), or empty. Always a draft: nothing is live until you call publish. Public visibility requires confirm_public.",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "type": {
+          "default": "file",
+          "type": "string",
+          "enum": [
+           "file",
+           "pdf",
+           "image",
+           "video",
+           "audio",
+           "html",
+           "website",
+           "document",
+           "app"
+          ]
+         },
+         "visibility": {
+          "type": "string",
+          "enum": [
+           "public",
+           "unlisted",
+           "restricted"
+          ]
+         },
+         "slug": {
+          "type": "string",
+          "maxLength": 64
+         },
+         "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "asset_ids": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+         },
+         "assets": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "path": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500
+            },
+            "asset_id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+           },
+           "required": [
+            "path",
+            "asset_id"
+           ]
+          }
+         },
+         "entrypoint": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "confirm_public": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "title"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          },
+          "version": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "project_id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "revision": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "state": {
+               "type": "string",
+               "enum": [
+                "draft",
+                "validating",
+                "approved",
+                "rejected"
+               ]
+              },
+              "source": {
+               "type": "string"
+              },
+              "entrypoint": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "content_hash": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "total_bytes": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "kind": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "spa": {
+               "type": "boolean"
+              },
+              "note": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "created_at": {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              "approved_at": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "description": "ISO 8601 timestamp"
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              }
+             },
+             "required": [
+              "id",
+              "project_id",
+              "revision",
+              "state",
+              "source",
+              "entrypoint",
+              "content_hash",
+              "total_bytes",
+              "kind",
+              "spa",
+              "note",
+              "created_at",
+              "approved_at"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "url": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "project",
+          "version",
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}": {
+   "get": {
+    "operationId": "projects.get",
+    "summary": "Get a project",
+    "description": "The project with its live version (or newest revision while it is a draft).",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          },
+          "version": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "project_id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "revision": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "state": {
+               "type": "string",
+               "enum": [
+                "draft",
+                "validating",
+                "approved",
+                "rejected"
+               ]
+              },
+              "source": {
+               "type": "string"
+              },
+              "entrypoint": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "content_hash": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "total_bytes": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "kind": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "spa": {
+               "type": "boolean"
+              },
+              "note": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "created_at": {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              "approved_at": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "description": "ISO 8601 timestamp"
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              }
+             },
+             "required": [
+              "id",
+              "project_id",
+              "revision",
+              "state",
+              "source",
+              "entrypoint",
+              "content_hash",
+              "total_bytes",
+              "kind",
+              "spa",
+              "note",
+              "created_at",
+              "approved_at"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "url": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "project",
+          "version",
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "projects.update",
+    "summary": "Rename a project",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "title"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "project"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "projects.delete",
+    "summary": "Delete a project",
+    "description": "Destructive and explicit: requires ?confirm=true. Access is revoked first (the link stops working immediately), then the project is soft-deleted and its files are purged after 30 days.",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "delete"
+      ]
+     },
+     {
+      "oauth2": [
+       "delete"
+      ]
+     }
+    ],
+    "x-required-scope": "delete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "confirm",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Must be \"true\"",
+       "type": "string",
+       "enum": [
+        "true"
+       ]
+      },
+      "description": "Must be \"true\""
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "state": {
+           "type": "string",
+           "const": "deleted"
+          },
+          "purge_after": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "project_id",
+          "state",
+          "purge_after"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/access": {
+   "patch": {
+    "operationId": "projects.access",
+    "summary": "Change access",
+    "description": "Visibility, password, expiry, download toggle, indexing, revoke. Making a project public needs confirm_public: true. Every change invalidates previously issued content tokens.",
+    "tags": [
+     "Projects"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "visibility": {
+          "type": "string",
+          "enum": [
+           "public",
+           "unlisted",
+           "restricted"
+          ]
+         },
+         "confirm_public": {
+          "type": "boolean"
+         },
+         "password": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 200
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "expires_at": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 40
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "revoke": {
+          "type": "boolean"
+         },
+         "allow_download": {
+          "type": "boolean"
+         },
+         "indexable": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          },
+          "version": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "project_id": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "revision": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "state": {
+               "type": "string",
+               "enum": [
+                "draft",
+                "validating",
+                "approved",
+                "rejected"
+               ]
+              },
+              "source": {
+               "type": "string"
+              },
+              "entrypoint": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "content_hash": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "total_bytes": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "kind": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "spa": {
+               "type": "boolean"
+              },
+              "note": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "created_at": {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              "approved_at": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "description": "ISO 8601 timestamp"
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              }
+             },
+             "required": [
+              "id",
+              "project_id",
+              "revision",
+              "state",
+              "source",
+              "entrypoint",
+              "content_hash",
+              "total_bytes",
+              "kind",
+              "spa",
+              "note",
+              "created_at",
+              "approved_at"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "url": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "project",
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/versions": {
+   "get": {
+    "operationId": "versions.list",
+    "summary": "List revisions",
+    "tags": [
+     "Versions"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+             },
+             "project_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+             },
+             "revision": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "draft",
+               "validating",
+               "approved",
+               "rejected"
+              ]
+             },
+             "source": {
+              "type": "string"
+             },
+             "entrypoint": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "content_hash": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "total_bytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "kind": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "spa": {
+              "type": "boolean"
+             },
+             "note": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "created_at": {
+              "type": "string",
+              "description": "ISO 8601 timestamp"
+             },
+             "approved_at": {
+              "anyOf": [
+               {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "project_id",
+             "revision",
+             "state",
+             "source",
+             "entrypoint",
+             "content_hash",
+             "total_bytes",
+             "kind",
+             "spa",
+             "note",
+             "created_at",
+             "approved_at"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "active_version_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "lock_version": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "data",
+          "active_version_id",
+          "lock_version"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "post": {
+    "operationId": "versions.create",
+    "summary": "Create a draft revision",
+    "description": "kind=html (validated HTML), kind=files (source files, utf8 or base64), or kind=static with an upload_id (a ZIP you uploaded) or a manifest of approved asset ids. New bytes are scanned (202, poll the version); manifest revisions are approved at once (201). Never goes live by itself.",
+    "tags": [
+     "Versions"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "html"
+           },
+           "html": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5242880
+           },
+           "spa": {
+            "type": "boolean"
+           },
+           "note": {
+            "type": "string",
+            "maxLength": 500
+           }
+          },
+          "required": [
+           "kind",
+           "html"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "files"
+           },
+           "files": {
+            "minItems": 1,
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "path": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 500
+              },
+              "content": {
+               "type": "string",
+               "maxLength": 12582912
+              },
+              "encoding": {
+               "default": "utf8",
+               "type": "string",
+               "enum": [
+                "utf8",
+                "base64"
+               ]
+              }
+             },
+             "required": [
+              "path",
+              "content"
+             ]
+            }
+           },
+           "spa": {
+            "type": "boolean"
+           },
+           "note": {
+            "type": "string",
+            "maxLength": 500
+           }
+          },
+          "required": [
+           "kind",
+           "files"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "const": "static"
+           },
+           "upload_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           "manifest": {
+            "type": "object",
+            "properties": {
+             "files": {
+              "minItems": 1,
+              "maxItems": 2000,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 500
+                },
+                "asset_id": {
+                 "type": "string",
+                 "format": "uuid",
+                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+               },
+               "required": [
+                "path",
+                "asset_id"
+               ]
+              }
+             },
+             "entrypoint": {
+              "type": "string",
+              "maxLength": 500
+             },
+             "spa": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "files"
+            ]
+           },
+           "entrypoint": {
+            "type": "string",
+            "maxLength": 500
+           },
+           "spa": {
+            "type": "boolean"
+           },
+           "note": {
+            "type": "string",
+            "maxLength": 500
+           }
+          },
+          "required": [
+           "kind"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Revision built from approved assets (no scan needed)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "project_id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "draft",
+              "validating",
+              "approved",
+              "rejected"
+             ]
+            },
+            "source": {
+             "type": "string"
+            },
+            "entrypoint": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "content_hash": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "kind": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "spa": {
+             "type": "boolean"
+            },
+            "note": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "approved_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "id",
+            "project_id",
+            "revision",
+            "state",
+            "source",
+            "entrypoint",
+            "content_hash",
+            "total_bytes",
+            "kind",
+            "spa",
+            "note",
+            "created_at",
+            "approved_at"
+           ],
+           "additionalProperties": false
+          },
+          "upload_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "version",
+          "upload_id"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "project_id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "draft",
+              "validating",
+              "approved",
+              "rejected"
+             ]
+            },
+            "source": {
+             "type": "string"
+            },
+            "entrypoint": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "content_hash": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "kind": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "spa": {
+             "type": "boolean"
+            },
+            "note": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "approved_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "id",
+            "project_id",
+            "revision",
+            "state",
+            "source",
+            "entrypoint",
+            "content_hash",
+            "total_bytes",
+            "kind",
+            "spa",
+            "note",
+            "created_at",
+            "approved_at"
+           ],
+           "additionalProperties": false
+          },
+          "upload_id": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "version",
+          "upload_id"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/publish": {
+   "post": {
+    "operationId": "projects.publish",
+    "summary": "Publish (activate a revision)",
+    "description": "Atomically points the live URL at an approved revision. expected_version is the project lock_version you last saw (409 STALE_VERSION if it changed). Public projects need confirm_public: true. Idempotency-Key replays the stored result.",
+    "tags": [
+     "Versions"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "publish"
+      ]
+     },
+     {
+      "oauth2": [
+       "publish"
+      ]
+     }
+    ],
+    "x-required-scope": "publish",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expected_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "version_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "confirm_public": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "expected_version"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          },
+          "url": {
+           "type": "string"
+          },
+          "version_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "revision": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "project",
+          "url",
+          "version_id",
+          "revision"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/rollback": {
+   "post": {
+    "operationId": "projects.rollback",
+    "summary": "Roll back to an earlier revision",
+    "description": "Makes an earlier approved revision live again. expected_version is optional; when given it is checked like publish.",
+    "tags": [
+     "Versions"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "publish"
+      ]
+     },
+     {
+      "oauth2": [
+       "publish"
+      ]
+     }
+    ],
+    "x-required-scope": "publish",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "version_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "expected_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "version_id"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "slug": {
+             "type": "string"
+            },
+            "title": {
+             "type": "string"
+            },
+            "type": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "visibility": {
+             "type": "string",
+             "enum": [
+              "public",
+              "unlisted",
+              "restricted"
+             ]
+            },
+            "active_version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "lock_version": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "url": {
+             "description": "Live viewer URL, or null while not published",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "password_protected": {
+             "type": "boolean"
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "allow_download": {
+             "type": "boolean"
+            },
+            "indexable": {
+             "type": "boolean"
+            },
+            "total_bytes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "published_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "deleted_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "slug",
+            "title",
+            "type",
+            "status",
+            "visibility",
+            "active_version_id",
+            "lock_version",
+            "url",
+            "password_protected",
+            "expires_at",
+            "allow_download",
+            "indexable",
+            "total_bytes",
+            "published_at",
+            "deleted_at",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          },
+          "url": {
+           "type": "string"
+          },
+          "version_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "revision": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "project",
+          "url",
+          "version_id",
+          "revision"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/analytics": {
+   "get": {
+    "operationId": "projects.analytics",
+    "summary": "Aggregated views",
+    "description": "Daily views and unique visitors for a date range (max 366 days). Bots excluded; no visitor identities.",
+    "tags": [
+     "Analytics"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "analytics"
+      ]
+     },
+     {
+      "oauth2": [
+       "analytics"
+      ]
+     }
+    ],
+    "x-required-scope": "analytics",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 10
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 10
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project_id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "from": {
+           "type": "string"
+          },
+          "to": {
+           "type": "string"
+          },
+          "totals": {
+           "type": "object",
+           "properties": {
+            "views": {
+             "type": "number"
+            },
+            "unique_visitors": {
+             "type": "number"
+            },
+            "bot_views": {
+             "type": "number"
+            },
+            "embed_views": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "views",
+            "unique_visitors",
+            "bot_views",
+            "embed_views"
+           ],
+           "additionalProperties": false
+          },
+          "daily": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "day": {
+              "type": "string"
+             },
+             "views": {
+              "type": "number"
+             },
+             "unique_visitors": {
+              "type": "number"
+             },
+             "bot_views": {
+              "type": "number"
+             },
+             "embed_views": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "day",
+             "views",
+             "unique_visitors",
+             "bot_views",
+             "embed_views"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "notes": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "project_id",
+          "from",
+          "to",
+          "totals",
+          "daily",
+          "notes"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/projects/{id}/leads": {
+   "get": {
+    "operationId": "projects.leads",
+    "summary": "Export leads",
+    "description": "Leads captured by the project's forms, cursor-paginated. Every call is written to the audit log. Needs the leads scope (owners and admins).",
+    "tags": [
+     "Analytics"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "leads"
+      ]
+     },
+     {
+      "oauth2": [
+       "leads"
+      ]
+     }
+    ],
+    "x-required-scope": "leads",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+             },
+             "created_at": {
+              "type": "string"
+             },
+             "submission_count": {
+              "type": "number"
+             },
+             "verification_status": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "created_at",
+             "submission_count",
+             "verification_status"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "next_cursor": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "data",
+          "next_cursor"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/usage": {
+   "get": {
+    "operationId": "usage.get",
+    "summary": "Usage and remaining limits",
+    "description": "Plan limits, what is used and what remains. Nothing is upgraded or billed automatically.",
+    "tags": [
+     "Usage"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "plan": {
+           "type": "string"
+          },
+          "limits": {
+           "type": "object",
+           "properties": {
+            "storage_bytes": {
+             "type": "number"
+            },
+            "projects": {
+             "type": "number"
+            },
+            "file_bytes": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "storage_bytes",
+            "projects",
+            "file_bytes"
+           ],
+           "additionalProperties": false
+          },
+          "used": {
+           "type": "object",
+           "properties": {
+            "storage_bytes": {
+             "type": "number"
+            },
+            "reserved_bytes": {
+             "type": "number"
+            },
+            "projects": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "storage_bytes",
+            "reserved_bytes",
+            "projects"
+           ],
+           "additionalProperties": false
+          },
+          "remaining": {
+           "type": "object",
+           "properties": {
+            "storage_bytes": {
+             "type": "number"
+            },
+            "projects": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "storage_bytes",
+            "projects"
+           ],
+           "additionalProperties": false
+          },
+          "billable_units": {
+           "type": "object",
+           "properties": {
+            "storage_bytes": {
+             "type": "number"
+            },
+            "projects": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "storage_bytes",
+            "projects"
+           ],
+           "additionalProperties": false
+          },
+          "automatic_upgrade": {
+           "type": "boolean",
+           "const": false
+          },
+          "notes": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "plan",
+          "limits",
+          "used",
+          "remaining",
+          "billable_units",
+          "automatic_upgrade",
+          "notes"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/imports": {
+   "post": {
+    "operationId": "imports.create",
+    "summary": "Start an import",
+    "description": "provider records where the work came from (claude, chatgpt, gemini, cursor, agent, paste, zip, file, api, mcp, cli). Pass project_id to update an existing site.",
+    "tags": [
+     "Imports"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "type": "string",
+          "enum": [
+           "claude",
+           "chatgpt",
+           "gemini",
+           "cursor",
+           "agent",
+           "github",
+           "paste",
+           "zip",
+           "file",
+           "api",
+           "mcp",
+           "cli"
+          ]
+         },
+         "format": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "project_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "provider"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "import": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "format": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "created",
+              "uploading",
+              "validating",
+              "needs_review",
+              "ready",
+              "published",
+              "failed",
+              "cancelled"
+             ]
+            },
+            "project_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "upload_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "checksum": {
+             "description": "sha256 over the sorted path:sha256 lines of every file",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "error_code": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "warnings": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "code": {
+                "type": "string"
+               },
+               "severity": {
+                "type": "string",
+                "enum": [
+                 "error",
+                 "warning",
+                 "info"
+                ]
+               },
+               "message": {
+                "type": "string"
+               },
+               "remediation": {
+                "type": "string"
+               },
+               "path": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "code",
+               "severity",
+               "message",
+               "remediation"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "manifest": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "files (path, size, sha256, mime), entrypoint, dependencies (url, kind, integrity, permission), permissions"
+            },
+            "preview_url": {
+             "description": "Short-lived sandboxed preview of the draft on the content origin",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "url": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "published": {
+             "anyOf": [
+              {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "provider",
+            "format",
+            "state",
+            "project_id",
+            "version_id",
+            "upload_id",
+            "checksum",
+            "error_code",
+            "warnings",
+            "manifest",
+            "preview_url",
+            "url",
+            "published",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "import"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/imports/{id}/validate": {
+   "post": {
+    "operationId": "imports.validate",
+    "summary": "Validate and stage an import",
+    "description": "Send pasted html (+css/js) or markdown, source files, or an upload_id. Returns the asset manifest, external dependencies, capability warnings and, when nothing blocks, starts the scan of an immutable draft revision.",
+    "tags": [
+     "Imports"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "upload_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "html": {
+          "type": "string",
+          "maxLength": 5242880
+         },
+         "css": {
+          "type": "string",
+          "maxLength": 2097152
+         },
+         "js": {
+          "type": "string",
+          "maxLength": 2097152
+         },
+         "markdown": {
+          "type": "string",
+          "maxLength": 2097152
+         },
+         "files": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "path": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500
+            },
+            "content": {
+             "type": "string",
+             "maxLength": 12582912
+            },
+            "encoding": {
+             "default": "utf8",
+             "type": "string",
+             "enum": [
+              "utf8",
+              "base64"
+             ]
+            }
+           },
+           "required": [
+            "path",
+            "content"
+           ]
+          }
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "spa": {
+          "type": "boolean"
+         },
+         "permissions": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "camera",
+            "microphone",
+            "geolocation"
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "import": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "format": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "created",
+              "uploading",
+              "validating",
+              "needs_review",
+              "ready",
+              "published",
+              "failed",
+              "cancelled"
+             ]
+            },
+            "project_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "upload_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "checksum": {
+             "description": "sha256 over the sorted path:sha256 lines of every file",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "error_code": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "warnings": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "code": {
+                "type": "string"
+               },
+               "severity": {
+                "type": "string",
+                "enum": [
+                 "error",
+                 "warning",
+                 "info"
+                ]
+               },
+               "message": {
+                "type": "string"
+               },
+               "remediation": {
+                "type": "string"
+               },
+               "path": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "code",
+               "severity",
+               "message",
+               "remediation"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "manifest": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "files (path, size, sha256, mime), entrypoint, dependencies (url, kind, integrity, permission), permissions"
+            },
+            "preview_url": {
+             "description": "Short-lived sandboxed preview of the draft on the content origin",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "url": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "published": {
+             "anyOf": [
+              {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "provider",
+            "format",
+            "state",
+            "project_id",
+            "version_id",
+            "upload_id",
+            "checksum",
+            "error_code",
+            "warnings",
+            "manifest",
+            "preview_url",
+            "url",
+            "published",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "import"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "410": {
+      "$ref": "#/components/responses/E410"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/imports/{id}/publish": {
+   "post": {
+    "operationId": "imports.publish",
+    "summary": "Publish an import",
+    "description": "Explicit publish of the validated revision. Idempotent: the same Idempotency-Key (or a repeat after success) returns the same version. Public needs confirm_public: true.",
+    "tags": [
+     "Imports"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "publish"
+      ]
+     },
+     {
+      "oauth2": [
+       "publish"
+      ]
+     }
+    ],
+    "x-required-scope": "publish",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "visibility": {
+          "type": "string",
+          "enum": [
+           "public",
+           "unlisted",
+           "restricted"
+          ]
+         },
+         "slug": {
+          "type": "string",
+          "maxLength": 64
+         },
+         "confirm_public": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "import": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "format": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "created",
+              "uploading",
+              "validating",
+              "needs_review",
+              "ready",
+              "published",
+              "failed",
+              "cancelled"
+             ]
+            },
+            "project_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "upload_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "checksum": {
+             "description": "sha256 over the sorted path:sha256 lines of every file",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "error_code": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "warnings": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "code": {
+                "type": "string"
+               },
+               "severity": {
+                "type": "string",
+                "enum": [
+                 "error",
+                 "warning",
+                 "info"
+                ]
+               },
+               "message": {
+                "type": "string"
+               },
+               "remediation": {
+                "type": "string"
+               },
+               "path": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "code",
+               "severity",
+               "message",
+               "remediation"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "manifest": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "files (path, size, sha256, mime), entrypoint, dependencies (url, kind, integrity, permission), permissions"
+            },
+            "preview_url": {
+             "description": "Short-lived sandboxed preview of the draft on the content origin",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "url": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "published": {
+             "anyOf": [
+              {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "provider",
+            "format",
+            "state",
+            "project_id",
+            "version_id",
+            "upload_id",
+            "checksum",
+            "error_code",
+            "warnings",
+            "manifest",
+            "preview_url",
+            "url",
+            "published",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "import"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/imports/{id}": {
+   "get": {
+    "operationId": "imports.get",
+    "summary": "Import status",
+    "description": "State machine: created, needs_review, validating, ready, published, failed.",
+    "tags": [
+     "Imports"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "import": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "format": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "created",
+              "uploading",
+              "validating",
+              "needs_review",
+              "ready",
+              "published",
+              "failed",
+              "cancelled"
+             ]
+            },
+            "project_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "upload_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "checksum": {
+             "description": "sha256 over the sorted path:sha256 lines of every file",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "error_code": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "warnings": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "code": {
+                "type": "string"
+               },
+               "severity": {
+                "type": "string",
+                "enum": [
+                 "error",
+                 "warning",
+                 "info"
+                ]
+               },
+               "message": {
+                "type": "string"
+               },
+               "remediation": {
+                "type": "string"
+               },
+               "path": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "code",
+               "severity",
+               "message",
+               "remediation"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "manifest": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "files (path, size, sha256, mime), entrypoint, dependencies (url, kind, integrity, permission), permissions"
+            },
+            "preview_url": {
+             "description": "Short-lived sandboxed preview of the draft on the content origin",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "url": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "published": {
+             "anyOf": [
+              {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "provider",
+            "format",
+            "state",
+            "project_id",
+            "version_id",
+            "upload_id",
+            "checksum",
+            "error_code",
+            "warnings",
+            "manifest",
+            "preview_url",
+            "url",
+            "published",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "import"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/imports/{id}/status": {
+   "get": {
+    "operationId": "imports.status",
+    "summary": "Import status",
+    "description": "State machine: created, needs_review, validating, ready, published, failed.",
+    "tags": [
+     "Imports"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "import": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "format": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "created",
+              "uploading",
+              "validating",
+              "needs_review",
+              "ready",
+              "published",
+              "failed",
+              "cancelled"
+             ]
+            },
+            "project_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "version_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "upload_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "checksum": {
+             "description": "sha256 over the sorted path:sha256 lines of every file",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "error_code": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "warnings": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "code": {
+                "type": "string"
+               },
+               "severity": {
+                "type": "string",
+                "enum": [
+                 "error",
+                 "warning",
+                 "info"
+                ]
+               },
+               "message": {
+                "type": "string"
+               },
+               "remediation": {
+                "type": "string"
+               },
+               "path": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "code",
+               "severity",
+               "message",
+               "remediation"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "manifest": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "files (path, size, sha256, mime), entrypoint, dependencies (url, kind, integrity, permission), permissions"
+            },
+            "preview_url": {
+             "description": "Short-lived sandboxed preview of the draft on the content origin",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "url": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "published": {
+             "anyOf": [
+              {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "created_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            }
+           },
+           "required": [
+            "id",
+            "provider",
+            "format",
+            "state",
+            "project_id",
+            "version_id",
+            "upload_id",
+            "checksum",
+            "error_code",
+            "warnings",
+            "manifest",
+            "preview_url",
+            "url",
+            "published",
+            "created_at",
+            "updated_at"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "import"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/pages": {
+   "get": {
+    "operationId": "pages.list",
+    "summary": "List pages",
+    "description": "Bio links and client pages, newest change first.",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "bio",
+        "client"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "archived",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "false",
+       "type": "string",
+       "enum": [
+        "true",
+        "false"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "bio",
+               "client"
+              ]
+             },
+             "title": {
+              "type": "string"
+             },
+             "status": {
+              "type": "string"
+             },
+             "access": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string",
+              "description": "Where the page opens once it is published"
+             },
+             "updated_at": {
+              "type": "string",
+              "description": "ISO 8601 timestamp"
+             }
+            },
+            "required": [
+             "id",
+             "kind",
+             "title",
+             "status",
+             "access",
+             "url",
+             "updated_at"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "data"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pages.create",
+    "summary": "Create a page draft",
+    "description": "From a template or a full document. The result is always a draft: nobody can open it and nobody is emailed.",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "bio",
+           "client"
+          ]
+         },
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "template": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "client_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         },
+         "doc": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string"
+          },
+          "additionalProperties": {}
+         }
+        },
+        "required": [
+         "kind",
+         "title"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "page": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "bio",
+              "client"
+             ]
+            },
+            "title": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "access": {
+             "type": "string"
+            },
+            "url": {
+             "type": "string",
+             "description": "Where the page opens once it is published"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "live": {
+             "type": "boolean"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "handle": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "client_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "edit_url": {
+             "type": "string"
+            },
+            "doc": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "The draft: headline, intro, theme and an ordered list of blocks"
+            }
+           },
+           "required": [
+            "id",
+            "kind",
+            "title",
+            "status",
+            "access",
+            "url",
+            "updated_at",
+            "live",
+            "revision",
+            "handle",
+            "client_id",
+            "expires_at",
+            "edit_url",
+            "doc"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "page"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/pages/{id}": {
+   "get": {
+    "operationId": "pages.get",
+    "summary": "Read a page draft",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "read"
+      ]
+     },
+     {
+      "oauth2": [
+       "read"
+      ]
+     }
+    ],
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "page": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "bio",
+              "client"
+             ]
+            },
+            "title": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "access": {
+             "type": "string"
+            },
+            "url": {
+             "type": "string",
+             "description": "Where the page opens once it is published"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "live": {
+             "type": "boolean"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "handle": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "client_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "edit_url": {
+             "type": "string"
+            },
+            "doc": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "The draft: headline, intro, theme and an ordered list of blocks"
+            }
+           },
+           "required": [
+            "id",
+            "kind",
+            "title",
+            "status",
+            "access",
+            "url",
+            "updated_at",
+            "live",
+            "revision",
+            "handle",
+            "client_id",
+            "expires_at",
+            "edit_url",
+            "doc"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "page"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "put": {
+    "operationId": "pages.save",
+    "summary": "Replace a page draft",
+    "description": "Send the revision you read. If someone changed the draft since, you get 409 STALE_DRAFT and nothing is overwritten. The published page does not change.",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "write"
+      ]
+     },
+     {
+      "oauth2": [
+       "write"
+      ]
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "doc": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string"
+          },
+          "additionalProperties": {}
+         }
+        },
+        "required": [
+         "revision",
+         "doc"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "page": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "bio",
+              "client"
+             ]
+            },
+            "title": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "access": {
+             "type": "string"
+            },
+            "url": {
+             "type": "string",
+             "description": "Where the page opens once it is published"
+            },
+            "updated_at": {
+             "type": "string",
+             "description": "ISO 8601 timestamp"
+            },
+            "live": {
+             "type": "boolean"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "handle": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "client_id": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "expires_at": {
+             "anyOf": [
+              {
+               "type": "string",
+               "description": "ISO 8601 timestamp"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "edit_url": {
+             "type": "string"
+            },
+            "doc": {
+             "type": "object",
+             "propertyNames": {
+              "type": "string"
+             },
+             "additionalProperties": {},
+             "description": "The draft: headline, intro, theme and an ordered list of blocks"
+            }
+           },
+           "required": [
+            "id",
+            "kind",
+            "title",
+            "status",
+            "access",
+            "url",
+            "updated_at",
+            "live",
+            "revision",
+            "handle",
+            "client_id",
+            "expires_at",
+            "edit_url",
+            "doc"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "page"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "pages.delete",
+    "summary": "Delete a page",
+    "description": "The link stops at once. The page can be brought back in the app for 30 days.",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "delete"
+      ]
+     },
+     {
+      "oauth2": [
+       "delete"
+      ]
+     }
+    ],
+    "x-required-scope": "delete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "confirm",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "true"
+       ]
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "deleted": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "id",
+          "deleted"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/pages/{id}/publish": {
+   "post": {
+    "operationId": "pages.publish",
+    "summary": "Publish a page",
+    "description": "Makes the draft live. Needs the publish scope. Pages that show an email address or phone number to everyone need confirm_contacts: true.",
+    "tags": [
+     "Pages"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "publish"
+      ]
+     },
+     {
+      "oauth2": [
+       "publish"
+      ]
+     }
+    ],
+    "x-required-scope": "publish",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": false,
+      "description": "Any unique string (1-255 chars). The first response is stored for 24 h and replayed for the same key; reusing a key with a different body returns 422.",
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "confirm_contacts": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "revision"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "url",
+          "version"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "413": {
+      "$ref": "#/components/responses/E413"
+     },
+     "422": {
+      "$ref": "#/components/responses/E422"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  },
+  "/v1/pages/{id}/analytics": {
+   "get": {
+    "operationId": "pages.analytics",
+    "summary": "Page results",
+    "description": "Totals and daily views without known robots. No visitor identities.",
+    "tags": [
+     "Analytics"
+    ],
+    "security": [
+     {
+      "apiKey": [
+       "analytics"
+      ]
+     },
+     {
+      "oauth2": [
+       "analytics"
+      ]
+     }
+    ],
+    "x-required-scope": "analytics",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 365
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "views": {
+           "type": "number"
+          },
+          "visitors": {
+           "type": "number"
+          },
+          "clicks": {
+           "type": "number"
+          },
+          "downloads": {
+           "type": "number"
+          },
+          "inquiries": {
+           "type": "number"
+          },
+          "daily": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "day": {
+              "type": "string"
+             },
+             "views": {
+              "type": "number"
+             },
+             "visitors": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "day",
+             "views",
+             "visitors"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "views",
+          "visitors",
+          "clicks",
+          "downloads",
+          "inquiries",
+          "daily"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "500": {
+      "$ref": "#/components/responses/E500"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "apiKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "plk_…",
+    "description": "Workspace API key from Settings → API keys (/settings/developer). Scopes are fixed when the key is created."
+   },
+   "oauth2": {
+    "type": "oauth2",
+    "description": "OAuth 2.1 authorization code with PKCE (S256). Dynamic client registration at /api/oauth/register.",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "https://app.oneclasp.com/oauth/authorize",
+      "tokenUrl": "https://app.oneclasp.com/api/oauth/token",
+      "refreshUrl": "https://app.oneclasp.com/api/oauth/token",
+      "scopes": {
+       "read": "List and open projects, versions, uploads, imports and usage.",
+       "write": "Upload files, create projects, drafts and imports, change access settings.",
+       "publish": "Make a draft live, update the live version or roll back.",
+       "analytics": "Read aggregated view counts. No visitor identities.",
+       "leads": "Export leads captured by your pages. Every export is audited.",
+       "delete": "Delete projects (the link stops working immediately; files are purged after 30 days)."
+      }
+     }
+    }
+   }
+  },
+  "headers": {
+   "RequestId": {
+    "description": "Unique id for this request; quote it when asking for support.",
+    "schema": {
+     "type": "string"
+    }
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "requestId": {
+        "type": "string"
+       },
+       "details": {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       }
+      },
+      "required": [
+       "code",
+       "message",
+       "requestId"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "responses": {
+   "E400": {
+    "description": "Malformed request or field validation failed (details.fields lists each problem).",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E401": {
+    "description": "Missing, invalid, expired or revoked credential. WWW-Authenticate describes the scheme.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     },
+     "WWW-Authenticate": {
+      "description": "Bearer challenge (RFC 6750), with error and scope where relevant",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E403": {
+    "description": "Authenticated, but the credential lacks the scope or the owner's role does not allow it (insufficient_scope).",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     },
+     "WWW-Authenticate": {
+      "description": "Bearer challenge (RFC 6750), with error and scope where relevant",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E404": {
+    "description": "Not found, or it belongs to another workspace (existence is never revealed).",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E409": {
+    "description": "Conflict: stale expected_version, not ready yet, or an Idempotency-Key still in progress.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E410": {
+    "description": "Gone: the upload URL or resource expired.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E413": {
+    "description": "Over a plan limit (storage, file size, project count) or request too large.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E422": {
+    "description": "Semantically invalid: confirmation required, unsupported type, or Idempotency-Key reused with a different body.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E429": {
+    "description": "Rate limited. Retry after the number of seconds in Retry-After.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     },
+     "Retry-After": {
+      "description": "Seconds to wait before retrying",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E500": {
+    "description": "Unexpected server error. Retry with the same Idempotency-Key.",
+    "headers": {
+     "X-Request-Id": {
+      "$ref": "#/components/headers/RequestId"
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  }
+ }
+}

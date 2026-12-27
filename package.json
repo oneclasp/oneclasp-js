@@ -1,0 +1,57 @@
+{
+  "name": "@oneclasp/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client, command line tool and local MCP server for OneClasp: publish files, pages and sites as links you control.",
+  "license": "MIT",
+  "author": "m-eraf",
+  "homepage": "https://oneclasp.com/docs/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oneclasp/oneclasp-js.git"
+  },
+  "bugs": "https://github.com/oneclasp/oneclasp-js/issues",
+  "keywords": [
+    "oneclasp",
+    "publish",
+    "deploy",
+    "static-site",
+    "mcp",
+    "client-approval"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "oneclasp": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --reporter=default --reporter=json --outputFile=test-results/vitest.json",
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16"
+  }
+}
